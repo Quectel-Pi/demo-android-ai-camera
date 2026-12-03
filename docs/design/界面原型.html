@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>端侧 AI 相机 · 视觉原型</title>
+<style>
+  :root{
+    --bg:#08090A;
+    --panel:#121214;
+    --accent:#2DD4BF;
+    --accent-ink:#04211A;
+    --text:#FFFFFF;
+    --muted:rgba(255,255,255,.60);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#F1F2F4;
+    color:#16171A;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    padding:56px 40px 90px;
+  }
+  .page-head{max-width:1640px;margin:0 auto 44px}
+  .eyebrow{font-size:12px;letter-spacing:.18em;color:#8A8F98;text-transform:uppercase}
+  .page-head h1{font-size:36px;letter-spacing:.01em;margin-top:10px}
+  .page-head .sub{font-size:14px;color:#5F6570;margin-top:12px;line-height:1.7}
+  .chips{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .chips span{font-size:12px;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #E1E3E8;color:#4A5058}
+
+  .board{
+    max-width:1640px;margin:0 auto;
+    display:flex;flex-wrap:wrap;gap:48px 40px;
+    align-items:flex-start;
+  }
+  .item{width:768px}
+  .shot{
+    width:768px;height:480px;border-radius:16px;overflow:hidden;background:#000;
+    box-shadow:0 24px 60px rgba(16,18,22,.18),0 0 0 1px rgba(0,0,0,.06);
+  }
+  .frame{width:1280px;height:800px;transform:scale(.6);transform-origin:top left;position:relative;overflow:hidden;background:var(--bg)}
+  .cap{margin-top:16px}
+  .cap .no{font-size:11px;letter-spacing:.16em;color:var(--accent);font-weight:700}
+  .cap h2{font-size:17px;margin-top:6px}
+  .cap p{font-size:13px;color:#5F6570;line-height:1.65;margin-top:6px}
+
+  /* ---------------- 设备内样式（1280×800 坐标系） ---------------- */
+  .statusbar{
+    position:absolute;top:0;left:0;right:0;height:48px;background:#000;z-index:60;
+    display:flex;align-items:center;justify-content:space-between;padding:0 22px;
+  }
+  .statusbar .time{font-size:24px;color:#fff;letter-spacing:.02em}
+  .statusbar .icons{display:flex;align-items:center;gap:12px}
+  .icon-wifi{width:24px;height:18px;border:2px solid #fff;border-radius:3px;transform:skewX(-12deg)}
+  .icon-battery{width:34px;height:17px;border:2px solid #fff;border-radius:4px;position:relative}
+  .icon-battery::after{content:"";position:absolute;right:-6px;top:4px;width:3px;height:7px;background:#fff;border-radius:0 2px 2px 0}
+  .icon-battery::before{content:"";position:absolute;left:2px;top:2px;bottom:2px;width:20px;background:#fff;border-radius:1px}
+
+  .navbar{display:none}
+
+  .stage{position:absolute;top:48px;left:0;right:0;bottom:0;overflow:hidden;background:var(--bg)}
+
+  .preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:radial-gradient(circle at 55% 40%,#263039,#0d1012 70%)}
+  .scrim-top{position:absolute;left:0;right:0;top:0;height:160px;background:linear-gradient(to bottom,rgba(0,0,0,.72),rgba(0,0,0,0))}
+  .scrim-bottom{position:absolute;left:0;right:0;bottom:0;height:200px;background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,0))}
+  .scrim-right{position:absolute;right:0;top:0;bottom:0;width:200px;background:linear-gradient(to left,rgba(0,0,0,.55),rgba(0,0,0,0))}
+  .cam-header{position:absolute;left:56px;top:34px}
+  .cam-header h1{font-size:34px;font-weight:700;color:#fff;letter-spacing:.03em}
+  .cam-status{display:flex;align-items:center;gap:12px;margin-top:12px;color:var(--muted);font-size:21px;letter-spacing:.02em}
+  .dot{width:13px;height:13px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px rgba(45,212,191,.6)}
+  .settings-btn{
+    position:absolute;right:44px;top:28px;width:52px;height:52px;border-radius:50%;
+    background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.30);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .settings-btn svg{width:24px;height:24px}
+  /* 横屏：模式切换入口在设置左侧 */
+  .modes-btn{
+    position:absolute;right:108px;top:28px;width:52px;height:52px;border-radius:50%;
+    background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.30);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .modes-btn svg{width:22px;height:22px}
+  .hint-pill{
+    position:absolute;left:56px;bottom:46px;
+    background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.10);
+    padding:9px 22px;border-radius:30px;font-size:18px;letter-spacing:.06em;
+    color:rgba(255,255,255,.85);white-space:nowrap;
+  }
+  .gallery-btn{
+    position:absolute;width:86px;height:86px;border-radius:50%;
+    background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.30);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .gallery-btn svg{width:32px;height:32px}
+  /* 横屏：选图入口固定在右下角（必须写在 .gallery-btn 之后，否则 left/bottom 被覆盖） */
+  .frame .gallery-fab{left:auto;right:54px;bottom:52px;width:72px;height:72px}
+  .frame .gallery-fab svg{width:28px;height:28px}
+  /* 横屏快门：右手拇指区，屏幕内竖向居中（stage 顶部让出 48px 状态栏） */
+  .shutter-btn{
+    position:absolute;right:48px;top:calc(50% - 24px);transform:translateY(-50%);
+    width:72px;height:72px;border-radius:50%;
+    background:rgba(255,255,255,.14);border:4px solid #fff;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .shutter-btn::after{content:"";width:48px;height:48px;border-radius:50%;background:#fff}
+
+  /* 竖屏变体：选图入口同样固定在右下角 */
+  .item.portrait{width:480px}
+  .shot.portrait{width:480px;height:768px}
+  .frame.portrait{width:800px;height:1280px}
+  .frame.portrait .cam-header{left:40px;top:28px}
+  .frame.portrait .cam-header h1{font-size:32px}
+  .frame.portrait .cam-status{font-size:19px;margin-top:10px}
+  .frame.portrait .settings-btn{right:32px;top:24px;width:48px;height:48px}
+  .frame.portrait .settings-btn svg{width:22px;height:22px}
+  .frame.portrait .modes-btn{right:92px;top:24px;width:48px;height:48px}
+  .frame.portrait .modes-btn svg{width:20px;height:20px}
+  .frame.portrait .hint-pill{left:40px;transform:none;bottom:58px;font-size:18px}
+  .frame.portrait .gallery-fab{left:auto;right:40px;bottom:44px;width:72px;height:72px}
+  .frame.portrait .gallery-fab svg{width:28px;height:28px}
+  /* 竖屏快门：回到底部中间 */
+  .frame.portrait .shutter-btn{right:auto;left:50%;top:auto;bottom:48px;transform:translateX(-50%);
+    width:88px;height:88px}
+  .frame.portrait .shutter-btn::after{width:58px;height:58px}
+  .frame.portrait .scrim-bottom{height:220px}
+
+  /* 竖屏结果页：上图下结果 */
+  .p-result{display:flex;flex-direction:column;height:100%}
+  .p-media{position:relative;flex:0 0 680px;overflow:hidden;background:#050506}
+  .p-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .p-media .back-btn{left:30px;top:24px}
+  .p-panel{
+    position:relative;flex:1;margin-top:-28px;z-index:5;
+    background:#111113;border-radius:36px 36px 0 0;
+    padding:34px 40px 36px;display:flex;flex-direction:column;
+  }
+  .p-panel h2{font-size:30px;font-weight:700;color:#fff}
+  .p-panel .meta{margin-top:10px;font-size:19px;color:rgba(255,255,255,.62)}
+  .p-panel .summary{margin-top:22px;font-size:24px;line-height:1.66;color:#fff}
+  .p-actions{display:flex;gap:14px;margin-top:auto;padding-top:20px}
+  .p-actions .btn{flex:1;height:76px;font-size:22px}
+  .p-actions .btn.primary{margin-top:0}
+
+  /* 结果页 */
+  .result-body{display:flex;height:100%}
+  .result-media{position:relative;flex:1;overflow:hidden;background:#050506}
+  .result-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:linear-gradient(140deg,#22303a,#0c1013)}
+  .result-media::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,rgba(0,0,0,.18),rgba(0,0,0,0) 30%)}
+  .back-btn{
+    position:absolute;left:34px;top:24px;width:64px;height:64px;border-radius:50%;
+    background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.30);
+    display:flex;align-items:center;justify-content:center;z-index:6;
+  }
+  .back-btn svg{width:30px;height:30px}
+  .box{position:absolute;border:3px solid var(--accent);border-radius:2px}
+  .chip{
+    position:absolute;left:-3px;transform:translateY(-100%);
+    background:var(--accent);color:var(--accent-ink);font-weight:700;
+    font-size:18px;line-height:1;padding:7px 12px;border-radius:999px;white-space:nowrap;
+  }
+  .chip.below{transform:translateY(6px)}
+  .result-panel{
+    width:500px;flex:0 0 500px;background:#111113;border-radius:40px 0 0 40px;
+    padding:44px 38px 34px;display:flex;flex-direction:column;
+  }
+  .result-panel h2{font-size:32px;font-weight:700;color:#fff;letter-spacing:.02em}
+  .meta{margin-top:14px;font-size:20px;color:rgba(255,255,255,.62)}
+  .summary{margin-top:30px;font-size:25px;line-height:1.7;color:#fff}
+  .panel-spacer{flex:1}
+  .btn{
+    height:74px;border-radius:38px;display:flex;align-items:center;justify-content:center;
+    font-size:23px;letter-spacing:.02em;
+  }
+  .btn.ghost{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:#fff}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);font-weight:700;margin-top:14px}
+
+  /* 设置页 */
+  .page{padding:0 52px 30px;height:100%;overflow:hidden}
+  .page-header{display:flex;align-items:center;gap:20px;padding:24px 0 18px}
+  .page-header .back-btn{position:static;width:60px;height:60px}
+  .page-header h1{font-size:32px;font-weight:700;color:#fff}
+  .card{background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:26px;padding:24px 28px;margin-bottom:16px}
+  .card h3{font-size:22px;font-weight:600;color:#fff}
+  .card p{font-size:18px;color:var(--muted);line-height:1.6;margin-top:7px}
+  .slider-row{display:flex;align-items:center;gap:24px;margin-top:18px}
+  .track{flex:1;height:6px;background:rgba(255,255,255,.16);border-radius:99px;position:relative}
+  .track::before{content:"";position:absolute;left:0;top:0;bottom:0;width:35%;background:var(--accent);border-radius:99px}
+  .knob{position:absolute;left:35%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 8px rgba(45,212,191,.12)}
+  .thr{font-size:26px;font-weight:700;color:var(--accent);width:76px;text-align:right}
+  .kv{display:flex;justify-content:space-between;font-size:19px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06);color:#fff}
+  .kv:last-child{border-bottom:0}
+  .kv span:first-child{color:var(--muted)}
+  .tag{display:inline-block;background:rgba(45,212,191,.12);color:var(--accent);border-radius:999px;padding:6px 14px;font-size:17px;margin-right:8px}
+  .tag.dim{background:rgba(255,255,255,.06);color:rgba(255,255,255,.6)}
+
+  /* 权限页 */
+  .perm-wrap{height:100%;display:flex;align-items:center;justify-content:center}
+  .perm-card{width:700px;background:var(--panel);border-radius:34px;padding:44px 52px;text-align:center}
+  .perm-icon{width:92px;height:92px;border-radius:50%;background:rgba(45,212,191,.12);margin:0 auto 24px;display:flex;align-items:center;justify-content:center}
+  .perm-icon svg{width:44px;height:44px;stroke:var(--accent);fill:none;stroke-width:1.8}
+  .perm-card h2{font-size:30px;color:#fff}
+  .perm-card p{font-size:20px;color:var(--muted);line-height:1.7;margin-top:14px}
+  .perm-actions{display:flex;gap:16px;margin-top:30px}
+  .perm-actions .btn{flex:1;height:74px;font-size:22px}
+
+  /* 设计规范 */
+  .specs{max-width:1640px;margin:70px auto 0;background:#fff;border:1px solid #E1E3E8;border-radius:18px;padding:36px 40px}
+  .specs h2{font-size:18px;margin-bottom:22px}
+  .spec-grid{display:flex;gap:56px;flex-wrap:wrap}
+  .spec-col{min-width:240px}
+  .spec-col h3{font-size:12px;letter-spacing:.14em;color:#8A8F98;text-transform:uppercase;margin-bottom:14px}
+  .swatches{display:flex;gap:12px}
+  .swatch{width:78px}
+  .swatch i{display:block;height:52px;border-radius:10px;border:1px solid rgba(0,0,0,.06)}
+  .swatch span{display:block;font-size:11px;color:#5F6570;margin-top:6px}
+  .spec-line{font-size:13px;color:#3C4148;line-height:2}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div class="eyebrow">DEMO-020 · Visual Mockup</div>
+  <h1>端侧 AI 相机 · 视觉原型</h1>
+  <div class="sub">Quectel Pi M2（RK3576 / Android 14）· 1280×800 横屏 · 实时识别 · 结果不出设备</div>
+  <div class="chips">
+    <span>Camera2 + RKNN NPU</span>
+    <span>YOLOv5s-640 INT8</span>
+    <span>单帧推理约 30 ms</span>
+    <span>完全离线</span>
+  </div>
+</div>
+
+<div class="board">
+
+  <!-- 01 相机主页 -->
+  <figure class="item">
+    <div class="shot">
+      <div class="frame">
+        <div class="statusbar">
+          <span class="time">6:41</span>
+          <span class="icons"><span class="icon-wifi"></span><span class="icon-battery"></span></span>
+        </div>
+        <div class="stage">
+          <img class="preview" alt="" src="https://console.enterprise.trae.cn/api/ide/v1/text_to_image?prompt=photorealistic%20photo%20of%20a%20young%20man%20in%20a%20dark%20jacket%20standing%20in%20a%20bright%20modern%20office%20holding%20a%20clear%20water%20bottle%2C%20upper%20body%20visible%2C%20natural%20window%20light%2C%20shallow%20depth%20of%20field%2C%2016%3A9&image_size=landscape_16_9">
+          <div class="scrim-top"></div>
+          <div class="scrim-bottom"></div>
+          <div class="cam-header">
+            <h1>AI 相机</h1>
+            <div class="cam-status"><span class="dot"></span><span>相机已就绪 · 1280×720</span></div>
+          </div>
+          <div class="modes-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6">
+              <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/>
+              <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/>
+              <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/>
+              <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>
+            </svg>
+          </div>
+          <div class="settings-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3.2"/>
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.03 4.14l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.3.6.88 1 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>
+            </svg>
+          </div>
+          <div class="scrim-right"></div>
+          <div class="hint-pill">端侧推理 · 结果不出设备</div>
+          <div class="gallery-btn gallery-fab">
+            <svg viewBox="0 0 24 24" fill="#fff">
+              <path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+            </svg>
+          </div>
+          <div class="shutter-btn"></div>
+        </div>
+        
+      </div>
+    </div>
+    <figcaption class="cap">
+      <div class="no">01 / 相机主页 · 横屏</div>
+      <h2>打开即取景，快门在右侧中部</h2>
+      <p>横屏双手持机，快门固定在右侧中间，正好落在右手拇指区；右下角保留选图入口；右上角提供模式切换与设置；左下角胶囊点出“结果不出设备”。</p>
+    </figcaption>
+  </figure>
+
+  <!-- 02 检测结果 -->
+  <figure class="item">
+    <div class="shot">
+      <div class="frame">
+        <div class="statusbar">
+          <span class="time">6:42</span>
+          <span class="icons"><span class="icon-wifi"></span><span class="icon-battery"></span></span>
+        </div>
+        <div class="stage">
+          <div class="result-body">
+            <div class="result-media">
+              <img alt="" src="https://console.enterprise.trae.cn/api/ide/v1/text_to_image?prompt=photorealistic%20street%20photograph%20of%20a%20blue%20city%20bus%20with%20three%20pedestrians%20walking%20in%20front%20of%20it%2C%20sunny%20european%20street%2C%20documentary%20style%2C%2016%3A9&image_size=landscape_16_9">
+              <div class="back-btn">
+                <svg viewBox="0 0 24 24" fill="#fff"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+              </div>
+
+              <div class="box" style="left:12%;top:10%;width:66%;height:54%">
+                <div class="chip">bus 70%</div>
+              </div>
+              <div class="box" style="left:6%;top:34%;width:16%;height:58%">
+                <div class="chip">person 83%</div>
+              </div>
+              <div class="box" style="left:26%;top:33%;width:14%;height:60%">
+                <div class="chip below">person 88%</div>
+              </div>
+              <div class="box" style="left:66%;top:36%;width:13%;height:56%">
+                <div class="chip">person 87%</div>
+              </div>
+            </div>
+
+            <aside class="result-panel">
+              <h2>检测结果</h2>
+              <div class="meta">NPU 2.3.2 / 0.9.8 · 推理 93 ms</div>
+              <div class="summary">识别到 4 个目标<br>bus × 1<br>person × 3</div>
+              <div class="panel-spacer"></div>
+              <div class="btn ghost">继续选择</div>
+              <div class="btn primary">保存结果</div>
+            </aside>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+    <figcaption class="cap">
+      <div class="no">02 / 检测结果</div>
+      <h2>左图右栏，结果与性能同时可见</h2>
+      <p>青色检测框 + 圆角标签（自动避让）；右侧固定展示 NPU 版本、推理耗时、目标统计，强化“端侧”体感。</p>
+    </figcaption>
+  </figure>
+
+  <!-- 03 设置 -->
+  <figure class="item">
+    <div class="shot">
+      <div class="frame">
+        <div class="statusbar">
+          <span class="time">6:43</span>
+          <span class="icons"><span class="icon-wifi"></span><span class="icon-battery"></span></span>
+        </div>
+        <div class="stage">
+          <div class="page">
+            <div class="page-header">
+              <div class="back-btn">
+                <svg viewBox="0 0 24 24" fill="#fff"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+              </div>
+              <h1>设置</h1>
+            </div>
+
+            <div class="card">
+              <h3>置信度阈值</h3>
+              <div class="slider-row">
+                <div class="track"><span class="knob"></span></div>
+                <span class="thr">0.35</span>
+              </div>
+              <p>低于该分数的目标不显示。演示建议 0.35，人像特写可适当调高。</p>
+            </div>
+
+            <div class="card">
+              <h3>模型</h3>
+              <div class="kv"><span>名称</span><span>yolov5s-640-640</span></div>
+              <div class="kv"><span>输入尺寸</span><span>640 × 640 · INT8</span></div>
+              <div class="kv"><span>类别</span><span>COCO 80 类</span></div>
+            </div>
+
+            <div class="card">
+              <h3>NPU 状态</h3>
+              <div class="kv"><span>运行时 / 驱动</span><span>RKNN 2.3.2 / 0.9.8</span></div>
+              <div class="kv"><span>单帧耗时</span><span>约 30 ms</span></div>
+              <div style="margin-top:16px"><span class="tag">运行正常</span><span class="tag dim">离线</span></div>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+    <figcaption class="cap">
+      <div class="no">03 / 设置</div>
+      <h2>把“端侧”讲清楚</h2>
+      <p>阈值调节 + 模型信息 + NPU 运行时状态；隐私说明明确“图片与推理均在本机完成”。</p>
+    </figcaption>
+  </figure>
+
+  <!-- 04 权限 -->
+  <figure class="item">
+    <div class="shot">
+      <div class="frame">
+        <div class="statusbar">
+          <span class="time">6:44</span>
+          <span class="icons"><span class="icon-wifi"></span><span class="icon-battery"></span></span>
+        </div>
+        <div class="stage">
+          <div class="perm-wrap">
+            <div class="perm-card">
+              <div class="perm-icon">
+                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                  <circle cx="12" cy="13" r="4"/>
+                </svg>
+              </div>
+              <h2>需要相机权限</h2>
+              <p>用于实时取景识别。图片只在本机处理，不会上传。<br>也可以直接从相册选择已有图片进行检测。</p>
+              <div class="perm-actions">
+                <div class="btn ghost">从相册选择</div>
+                <div class="btn primary">去授权</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+    <figcaption class="cap">
+      <div class="no">04 / 权限被拒绝</div>
+      <h2>不阻断演示</h2>
+      <p>相机权限缺失时保留相册入口，评审/演示仍可走完整检测流程；文案强调本地处理。</p>
+    </figcaption>
+  </figure>
+
+  <!-- 05 竖屏 -->
+  <figure class="item portrait">
+    <div class="shot portrait">
+      <div class="frame portrait">
+        <div class="statusbar">
+          <span class="time">6:45</span>
+          <span class="icons"><span class="icon-wifi"></span><span class="icon-battery"></span></span>
+        </div>
+        <div class="stage">
+          <img class="preview" alt="" src="https://console.enterprise.trae.cn/api/ide/v1/text_to_image?prompt=photorealistic%20photo%20of%20a%20young%20man%20in%20a%20dark%20jacket%20standing%20in%20a%20bright%20modern%20office%20holding%20a%20clear%20water%20bottle%2C%20upper%20body%20visible%2C%20natural%20window%20light%2C%20shallow%20depth%20of%20field%2C%2016%3A9&image_size=landscape_16_9">
+          <div class="scrim-top"></div>
+          <div class="scrim-bottom"></div>
+          <div class="cam-header">
+            <h1>AI 相机</h1>
+            <div class="cam-status"><span class="dot"></span><span>相机已就绪 · 720×1280</span></div>
+          </div>
+          <div class="modes-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6">
+              <rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/>
+              <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/>
+              <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/>
+              <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>
+            </svg>
+          </div>
+          <div class="settings-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8">
+              <circle cx="12" cy="12" r="3.2"/>
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06A2 2 0 1 1 7.03 4.14l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.3.6.88 1 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>
+            </svg>
+          </div>
+          <div class="hint-pill">端侧推理 · 结果不出设备</div>
+          <div class="gallery-btn gallery-fab">
+            <svg viewBox="0 0 24 24" fill="#fff">
+              <path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+            </svg>
+          </div>
+          <div class="shutter-btn"></div>
+        </div>
+        
+      </div>
+    </div>
+    <figcaption class="cap">
+      <div class="no">05 / 相机主页 · 竖屏</div>
+      <h2>竖屏快门回到底部中间</h2>
+      <p>单手握持时底部中间最顺手：快门居中，选图按钮留在右下角，提示胶囊移到左下角；右上角依次是模式切换与设置。</p>
+    </figcaption>
+  </figure>
+
+  <!-- 06 竖屏结果 -->
+  <figure class="item portrait">
+    <div class="shot portrait">
+      <div class="frame portrait">
+        <div class="statusbar">
+          <span class="time">6:46</span>
+          <span class="icons"><span class="icon-wifi"></span><span class="icon-battery"></span></span>
+        </div>
+        <div class="stage">
+          <div class="p-result">
+            <div class="p-media">
+              <img alt="" src="https://console.enterprise.trae.cn/api/ide/v1/text_to_image?prompt=photorealistic%20street%20photograph%20of%20a%20blue%20city%20bus%20with%20three%20pedestrians%20walking%20in%20front%20of%20it%2C%20sunny%20european%20street%2C%20documentary%20style%2C%2016%3A9&image_size=landscape_16_9">
+              <div class="back-btn">
+                <svg viewBox="0 0 24 24" fill="#fff"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+              </div>
+
+              <div class="box" style="left:12%;top:10%;width:66%;height:52%">
+                <div class="chip">bus 70%</div>
+              </div>
+              <div class="box" style="left:6%;top:34%;width:16%;height:58%">
+                <div class="chip">person 83%</div>
+              </div>
+              <div class="box" style="left:26%;top:33%;width:14%;height:60%">
+                <div class="chip below">person 88%</div>
+              </div>
+              <div class="box" style="left:66%;top:36%;width:13%;height:56%">
+                <div class="chip">person 87%</div>
+              </div>
+            </div>
+
+            <div class="p-panel">
+              <h2>检测结果</h2>
+              <div class="meta">NPU 2.3.2 / 0.9.8 · 推理 93 ms</div>
+              <div class="summary">识别到 4 个目标<br>bus × 1　person × 3</div>
+              <div class="p-actions">
+                <div class="btn ghost">继续选择</div>
+                <div class="btn primary">保存结果</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption class="cap">
+      <div class="no">06 / 检测结果 · 竖屏</div>
+      <h2>上图下结果，信息区圆角上浮</h2>
+      <p>图片占上部约一半高度，结果面板压在图片上沿；标题、NPU 信息、统计与操作按钮自上而下排列。</p>
+    </figcaption>
+  </figure>
+
+</div>
+
+<section class="specs">
+  <h2>设计规范</h2>
+  <div class="spec-grid">
+    <div class="spec-col">
+      <h3>色彩</h3>
+      <div class="swatches">
+        <div class="swatch"><i style="background:#08090A"></i><span>#08090A 背景</span></div>
+        <div class="swatch"><i style="background:#121214"></i><span>#121214 面板</span></div>
+        <div class="swatch"><i style="background:#2DD4BF"></i><span>#2DD4BF 强调</span></div>
+        <div class="swatch"><i style="background:#FFFFFF"></i><span>#FFFFFF 主文字</span></div>
+      </div>
+    </div>
+    <div class="spec-col">
+      <h3>字号</h3>
+      <div class="spec-line">标题 22sp · 结果标题 20sp<br>正文 15sp · 辅助 13sp · 元信息 12sp</div>
+    </div>
+    <div class="spec-col">
+      <h3>栅格与圆角</h3>
+      <div class="spec-line">8dp 栅格 · 页面边距 24dp<br>侧栏圆角 24dp · 按钮圆角 28dp · 胶囊 999dp</div>
+    </div>
+    <div class="spec-col">
+      <h3>组件</h3>
+      <div class="spec-line">主按钮：青底深字<br>次按钮：10% 白底 + 1dp 描边<br>检测标签：青底深字圆角胶囊</div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
