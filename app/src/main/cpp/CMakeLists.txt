@@ -41,3 +41,30 @@ target_link_libraries(${CMAKE_PROJECT_NAME}
 
         android
         log)
+
+# 端侧 AI 相机：RKNN 目标检测 + 白盒卡通滤镜
+add_library(aicam SHARED
+        rknn_detector.cpp
+        rknn_jni.cpp
+        cartoon_styler.cpp
+        cartoon_jni.cpp
+        face_detector.cpp
+        face_jni.cpp)
+
+add_library(rknnrt SHARED IMPORTED)
+set_target_properties(rknnrt PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/${ANDROID_ABI}/librknnrt.so)
+
+set_target_properties(aicam PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED ON)
+
+# debug 默认 -O0，像素级转换/缩放会慢到 70ms；这里强制开优化
+target_compile_options(aicam PRIVATE -O3 -funroll-loops)
+
+target_include_directories(aicam PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(aicam
+        android
+        log
+        jnigraphics
+        rknnrt)

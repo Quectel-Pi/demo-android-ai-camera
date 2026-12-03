@@ -2,4 +2,11 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <color name="accent">#FF2DD4BF</color>
+    <color name="accent_dark">#FF14B8A6</color>
+    <color name="ink">#FF04211A</color>
+    <color name="surface_dark">#FF08090A</color>
+    <color name="text_secondary">#99FFFFFF</color>
+    <color name="panel">#F2121214</color>
 </resources>
