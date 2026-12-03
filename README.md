@@ -4,7 +4,7 @@
 
 This project is an on-device AI camera demo running on the [Quectel Pi M2](https://www.quectel.com.cn/quectel-pi/documentation-center) single-board computer (Rockchip RK3576). Built with Camera2 and the RKNN NPU, it provides real-time object detection and a cartoon-style mode with face beautification, eye enlargement / face slimming and subject-aware speech bubbles. Captured photos are rendered locally with the same models and effects — no network or cloud dependency.
 
-[![](docs/assets/main.png)](docs/assets/main.png)
+[![](docs/assets/main-en.png)](docs/assets/main-en.png)
 
 ## Features
 
@@ -32,7 +32,7 @@ This project is an on-device AI camera demo running on the [Quectel Pi M2](https
 
 | Action                              | Result                                                    |
 | ----------------------------------- | --------------------------------------------------------- |
-| Shutter (right edge, centered)      | Capture a JPEG and open the result page                   |
+| Shutter (right edge in landscape, bottom center in portrait) | Capture a JPEG and open the result page                   |
 | Tap the preview                     | Focus / meter at that point                               |
 | Bottom-right gallery button         | Pick an image from the system picker and analyze it       |
 | Top-right grid icon                 | Switch AI mode (one model loaded at a time)               |
@@ -42,7 +42,7 @@ This project is an on-device AI camera demo running on the [Quectel Pi M2](https
 ## Hardware Requirements
 
 * Quectel Pi M2 single-board computer (Rockchip RK3576, 4 GB RAM)
-* Dual cameras (id 0 back / id 1 front), 1280×720 preview, auto-focus support
+* Dual cameras (id 0 back / id 1 front), 1280×720 preview, tap-to-focus support
 * Integrated 1280×800 display (landscape and portrait supported)
 
 ## Software Environment Setup
@@ -105,8 +105,10 @@ demo-android-ai-camera/
 │       └── coco_labels.txt            # COCO labels
 ├── docs/
 │   ├── assets/                        # README screenshots
-│   │   ├── main.png
-│   │   └── result.png
+│   │   ├── main.png                   # Chinese UI
+│   │   ├── main-en.png                # English UI
+│   │   ├── result.png                 # Chinese UI
+│   │   └── result-en.png              # English UI
 │   └── design/界面原型.html            # Visual mockup (landscape + portrait)
 ├── jks/m2-platform.jks                # Platform signing key
 ├── README.md                          # English documentation
@@ -117,7 +119,7 @@ demo-android-ai-camera/
 
 The app starts on the camera preview once camera permission is granted. Press the shutter to capture, or tap the grid icon to switch between General detection and Cartoon style.
 
-[![](docs/assets/result.png)](docs/assets/result.png)
+[![](docs/assets/result-en.png)](docs/assets/result-en.png)
 
 Measured on the board with the debug build (native code is forced to `-O3`):
 
